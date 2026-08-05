@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Refri</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link href="./index.css" rel="stylesheet" />
+    <!-- SDK oficial de EmailJS -->
+    <script
+      type="text/javascript"
+      src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"
+    ></script>
+  </head>
+  <body>
+    <!-- OVERLAY Y SIDE MENU -->
+    <div class="menu-overlay" id="menuOverlay" onclick="cerrarMenu()"></div>
+
+    <aside class="side-menu" id="sideMenu" aria-hidden="true">
+      <div class="side-menu-header">
+        <h2 class="side-menu-title">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          Perfil y Correo
+        </h2>
+        <button class="btn-icon" onclick="cerrarMenu()" title="Cerrar menú">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form class="menu-form" onsubmit="guardarCorreoDesdeMenu(event)">
+        <div class="form-group">
+          <label for="emailInputSide" class="form-label"
+            >Correo de Destino:</label
+          >
+          <input
+            type="email"
+            id="emailInputSide"
+            class="input-field"
+            placeholder="ejemplo@correo.com"
+            required
+          />
+        </div>
+        <button type="submit" class="btn-save">Guardar Correo</button>
+      </form>
+      <hr
+        style="
+          margin: 20px 0;
+          border: none;
+          border-top: 1px solid var(--border);
+        "
+      />
+
+      <div class="form-group">
+        <label class="form-label">Acciones rápidas:</label>
+        <button
+          type="button"
+          class="btn-delete-all"
+          onclick="vaciarListaManual()"
+        >
+          🗑️ Vaciar lista manualmente
+        </button>
+      </div>
+    </aside>
+
+    <!-- APP PRINCIPAL -->
+    <div class="app-container">
+      <header class="header">
+        <div class="header-top">
+          <h1 class="header-title">
+            <span>🧊</span> Reabastecer Refrigeradora
+          </h1>
+          <!-- Botón de icono de persona (Top Right) -->
+          <button
+            class="btn-icon"
+            onclick="abrirMenu()"
+            title="Configurar usuario y correo"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </button>
+        </div>
+
+        <div class="email-banner" id="emailBanner">
+          Enviar a: <span id="correoActual">No configurado</span>
+        </div>
+
+        <div class="progress-section">
+          <div class="progress-info">
+            <span>Barra de envío</span>
+            <span id="contador-texto">0 / 10 ítems</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progress-bar"></div>
+          </div>
+        </div>
+      </header>
+
+      <div class="input-group">
+        <input
+          type="text"
+          id="itemInput"
+          class="input-field"
+          placeholder="¿Qué alimento hace falta?"
+          autocomplete="off"
+          onkeypress="handleKeyPress(event)"
+        />
+        <button class="btn-add" id="btnAgregar" onclick="agregarItem()">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          Añadir a la lista
+        </button>
+      </div>
+
+      <main>
+        <h2 class="list-title">Productos pendientes</h2>
+        <ul class="item-list" id="lista"></ul>
+        <div class="empty-state" id="emptyState">
+          No hay elementos pendientes. Escanea o añade lo que falte.
+        </div>
+      </main>
+    </div>
+    <script src="./scripts/index.js"></script>
+  </body>
+</html>
