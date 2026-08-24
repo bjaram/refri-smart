@@ -8,12 +8,20 @@ const EMAILJS_TEMPLATE_ID = "__EMAILJS_TEMPLATE_ID__";
   }
 })();
 
+// Carga inicial desde localStorage
 let lista = JSON.parse(localStorage.getItem("listaFaltantes")) || [];
 let correoDestino = localStorage.getItem("correoDestino") || "";
+let maxItems = parseInt(localStorage.getItem("maxItems")) || 10;
 
-/* Funciones para controlar el Side Menu */
+// Migración para compatibilidad si antes guardabas texto simple ["Leche"]
+lista = lista.map((item) =>
+  typeof item === "string" ? { nombre: item, cantidad: 1 } : item,
+);
+
+/* Control del Side Menu */
 function abrirMenu() {
   document.getElementById("emailInputSide").value = correoDestino;
+  document.getElementById("maxItemsInput").value = maxItems;
   document.getElementById("sideMenu").classList.add("active");
   document.getElementById("menuOverlay").classList.add("active");
   document.getElementById("sideMenu").setAttribute("aria-hidden", "false");
@@ -37,6 +45,17 @@ function guardarCorreoDesdeMenu(e) {
   }
 }
 
+/* Modificar el límite dinámico de la barra */
+function actualizarLimiteMaximo(nuevoLimite) {
+  const num = parseInt(nuevoLimite, 10);
+  if (num && num > 0) {
+    maxItems = num;
+    localStorage.setItem("maxItems", maxItems);
+    actualizarUI();
+  }
+}
+
+/* Actualización de Interfaz */
 function actualizarUI() {
   const ul = document.getElementById("lista");
   const emptyState = document.getElementById("emptyState");
@@ -57,21 +76,22 @@ function actualizarUI() {
       const li = document.createElement("li");
       li.className = "item-card";
       li.innerHTML = `
-            <span>${item}</span>
-            <button class="btn-delete" onclick="eliminarItem(${index})" aria-label="Eliminar ítem">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-            </button>
-          `;
+        <span><strong>${item.cantidad}x</strong> ${item.nombre}</span>
+        <button class="btn-delete" onclick="eliminarItem(${index})" aria-label="Eliminar ítem">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        </button>
+      `;
       ul.appendChild(li);
     });
   }
 
-  // Cambiado a base 10 ítems
-  const porcentaje = Math.min((lista.length / 10) * 100, 100);
-  contadorTexto.textContent = `${lista.length} / 10 ítems`;
+  // Progreso y texto calculados sobre el máximo personalizable
+  const porcentaje = Math.min((lista.length / maxItems) * 100, 100);
+  contadorTexto.textContent = `${lista.length} / ${maxItems} ítems`;
   progressBar.style.width = `${porcentaje}%`;
 }
 
+/* Añadir producto con cantidad */
 async function agregarItem() {
   if (!correoDestino) {
     alert(
@@ -81,33 +101,64 @@ async function agregarItem() {
     return;
   }
 
-  const input = document.getElementById("itemInput");
-  let valor = input.value.trim();
+  const inputNombre = document.getElementById("itemInput");
+  const inputCantidad = document.getElementById("itemCantidad");
+
+  let valor = inputNombre.value.trim();
+  let cantidad = parseInt(inputCantidad.value, 10) || 1;
 
   if (!valor) return;
 
-  // Capitaliza la primera letra
   valor = valor.charAt(0).toUpperCase() + valor.slice(1);
 
-  lista.push(valor);
+  lista.push({ nombre: valor, cantidad: cantidad });
   localStorage.setItem("listaFaltantes", JSON.stringify(lista));
-  input.value = "";
-  input.focus();
+
+  inputNombre.value = "";
+  inputCantidad.value = "1";
+  inputNombre.focus();
   actualizarUI();
 
-  // Cambiado límite a 10 elementos
-  if (lista.length >= 10) {
-    await enviarCorreo(lista);
+  // Envío automático al superar o igualar el límite configurado
+  if (lista.length >= maxItems) {
+    await enviarCorreo(lista, false);
   }
 }
 
-async function enviarCorreo(itemsAEnviar) {
-  const btn = document.getElementById("btnAgregar");
-  btn.textContent = "Enviando correo...";
-  btn.disabled = true;
+/* Envío manual OnDemand */
+async function enviarCorreoOnDemand() {
+  if (!correoDestino) {
+    alert("Por favor configura un correo de destino en el menú de perfil.");
+    abrirMenu();
+    return;
+  }
+
+  if (lista.length === 0) {
+    alert("La lista está vacía. Añade productos antes de enviar.");
+    return;
+  }
+
+  const confirmar = confirm(
+    `¿Deseas enviar la lista actual (${lista.length} producto/s) por correo?`,
+  );
+  if (confirmar) {
+    await enviarCorreo(lista, true);
+  }
+}
+
+/* Envío a EmailJS */
+async function enviarCorreo(itemsAEnviar, esOnDemand = false) {
+  const btnAgregar = document.getElementById("btnAgregar");
+  const btnOnDemand = document.getElementById("btnEnviarAhora");
+
+  if (btnAgregar) btnAgregar.disabled = true;
+  if (btnOnDemand) {
+    btnOnDemand.disabled = true;
+    btnOnDemand.textContent = "⏳ Enviando correo...";
+  }
 
   const textoLista = itemsAEnviar
-    .map((prod, i) => `${i + 1}. ${prod}`)
+    .map((prod, i) => `${i + 1}. ${prod.nombre} (Cantidad: ${prod.cantidad})`)
     .join("\n");
 
   try {
@@ -116,10 +167,11 @@ async function enviarCorreo(itemsAEnviar) {
       lista_productos: textoLista,
     });
 
-    // Mensaje ajustado a 10 productos
-    alert(
-      `📩 ¡Se han acumulado 10 productos! El recordatorio fue enviado a ${correoDestino}.`,
-    );
+    const mensaje = esOnDemand
+      ? `📩 ¡Lista enviada con éxito a ${correoDestino}!`
+      : `📩 ¡Se alcanzó el límite de ${maxItems} productos! El recordatorio fue enviado a ${correoDestino}.`;
+
+    alert(mensaje);
 
     lista = [];
     localStorage.setItem("listaFaltantes", JSON.stringify(lista));
@@ -130,8 +182,11 @@ async function enviarCorreo(itemsAEnviar) {
       "Hubo un problema al enviar el correo. Revisa la configuración de EmailJS.",
     );
   } finally {
-    btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Añadir a la lista`;
-    btn.disabled = false;
+    if (btnAgregar) btnAgregar.disabled = false;
+    if (btnOnDemand) {
+      btnOnDemand.disabled = false;
+      btnOnDemand.textContent = "📨 Enviar lista por correo ahora";
+    }
   }
 }
 
@@ -146,22 +201,20 @@ function handleKeyPress(event) {
 }
 
 function vaciarListaManual() {
-  // Si la lista ya está vacía, no hace nada
   if (lista.length === 0) {
     alert("La lista ya está vacía.");
     return;
   }
 
-  // Pedimos confirmación para evitar borrados accidentales
   const confirmar = confirm(
     "¿Estás seguro de que deseas borrar todos los alimentos de la lista sin enviar correo?",
   );
 
   if (confirmar) {
-    lista = []; // Vaciamos el arreglo
-    localStorage.setItem("listaFaltantes", JSON.stringify(lista)); // Guardamos el estado vacío
-    actualizarUI(); // Actualizamos la interfaz y el contador
-    cerrarMenu(); // Cerramos el menú desplegable
+    lista = [];
+    localStorage.setItem("listaFaltantes", JSON.stringify(lista));
+    actualizarUI();
+    cerrarMenu();
   }
 }
 
